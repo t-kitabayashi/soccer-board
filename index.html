@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>8人制サッカー戦術ボード（ホーク / イーグル）</title>
+  <!-- LIFF SDK（本番でLIFF IDを設定すると shareTargetPicker が動きます） -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --bg-dark: #101614;
+      --panel-bg: #18211e;
+      --panel-border: #2a3833;
+      --gold: #ecc554;
+      --eagle: #4fc3f7;
+      --text-main: #f4f6f5;
+      --text-muted: #9aa8a3;
+      --pitch-dark: #1f5f35;
+      --pitch-light: #266f3f;
+      --line-white: rgba(255, 255, 255, 0.85);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 上部ヘッダー */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--panel-border);
+      flex-shrink: 0;
+    }
+    .team-switch {
+      display: inline-flex;
+      background: #101614;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .team-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .team-tab.active[data-team="hawk"] {
+      background: var(--gold);
+      color: #151917;
+    }
+    .team-tab.active[data-team="eagle"] {
+      background: var(--eagle);
+      color: #0d1b24;
+    }
+    .play-title {
+      flex: 1;
+      min-width: 0;
+      background: #101614;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      color: var(--text-main);
+      padding: 6px 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn {
+      background: #24312c;
+      color: var(--text-main);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-gold {
+      background: var(--gold);
+      color: #151917;
+      border-color: var(--gold);
+    }
+    .btn-line {
+      background: #06c755;
+      color: #fff;
+      border-color: #06c755;
+    }
+
+    /* ツールバー */
+    .tool-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #131b18;
+      border-bottom: 1px solid var(--panel-border);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .tool-btn {
+      background: #1f2a26;
+      color: var(--text-muted);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tool-btn.active {
+      background: var(--gold);
+      color: #151917;
+      border-color: var(--gold);
+    }
+    .pen-color {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .pen-color.active {
+      border-color: #fff;
+      transform: scale(1.1);
+    }
+    select.mini-select {
+      background: #1f2a26;
+      color: var(--text-main);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 4px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* ピッチ領域 */
+    .pitch-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      min-height: 0;
+      position: relative;
+    }
+    .pitch {
+      position: relative;
+      height: 100%;
+      max-height: 100%;
+      aspect-ratio: 50 / 68;
+      max-width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      background: repeating-linear-gradient(
+        to bottom,
+        var(--pitch-dark) 0%,
+        var(--pitch-dark) 10%,
+        var(--pitch-light) 10%,
+        var(--pitch-light) 20%
+      );
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    /* ピッチライン */
+    .pitch-lines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .line-border { position: absolute; inset: 3%; border: 2px solid var(--line-white); }
+    .half-line { position: absolute; left: 3%; right: 3%; top: 50%; height: 2px; background: var(--line-white); }
+    .center-circle { position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; border: 2px solid var(--line-white); border-radius: 50%; transform: translate(-50%, -50%); }
+    .center-spot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: var(--line-white); border-radius: 50%; transform: translate(-50%, -50%); }
+    .pa-top, .pa-bottom { position: absolute; left: 50%; width: 48%; height: 17%; border: 2px solid var(--line-white); transform: translateX(-50%); }
+    .pa-top { top: 3%; border-top: none; }
+    .pa-bottom { bottom: 3%; border-bottom: none; }
+    .ga-top, .ga-bottom { position: absolute; left: 50%; width: 22%; height: 6%; border: 2px solid var(--line-white); transform: translateX(-50%); }
+    .ga-top { top: 3%; border-top: none; }
+    .ga-bottom { bottom: 3%; border-bottom: none; }
+
+    /* 描画キャンバス */
+    #drawCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .pitch.mode-pen #drawCanvas,
+    .pitch.mode-erase #drawCanvas { pointer-events: auto; }
+
+    /* 選手・ボール */
+    .entity {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      touch-action: none;
+      cursor: grab;
+    }
+    .entity.animating { transition: left 0.65s ease-in-out, top 0.65s ease-in-out; }
+    .token {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      border: 2px solid #121715;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .token.home.hawk { background: var(--gold); color: #151917; }
+    .token.home.eagle { background: var(--eagle); color: #0c1a24; }
+    .token.home.gk { background: #64b5f6; color: #0e1e2c; }
+    .token.away { background: #f2f5f4; color: #1a211e; }
+    .token.away.gk { background: #f08c4b; color: #1c1008; }
+    .token.ball {
+      width: 18px;
+      height: 18px;
+      background: radial-gradient(circle at 35% 35%, #fff 0%, #dcdcdc 70%, #888 100%);
+      border: 1.5px solid #111;
+      font-size: 0;
+    }
+    .player-name {
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.62);
+      padding: 1px 4px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* 下部タイムライン */
+    .bottom-bar {
+      background: var(--panel-bg);
+      border-top: 1px solid var(--panel-border);
+      padding: 8px 10px 10px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .scene-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+    .scene-btn {
+      background: #232f2b;
+      color: var(--text-muted);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .scene-btn.active { background: var(--gold); color: #151917; border-color: var(--gold); }
+    .comment-input {
+      width: 100%;
+      background: #101614;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      color: var(--text-main);
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      max-height: 86vh;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .modal h3 { margin: 0; font-size: 16px; color: var(--gold); }
+    .preset-box {
+      background: #121917;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .preset-save-row { display: flex; gap: 6px; }
+    .preset-save-row input {
+      flex: 1;
+      background: #101614;
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      color: var(--text-main);
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .preset-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 86px; overflow-y: auto; }
+    .preset-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #222f2a;
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+    }
+    .preset-chip button { background: none; border: none; color: var(--gold); font-weight: 700; cursor: pointer; padding: 0 2px; }
+    .preset-chip button.del { color: #ff9a9a; }
+    .modal-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .member-row { display: flex; align-items: center; gap: 6px; }
+    .member-row input.num {
+      width: 44px; text-align: center; background: #101614;
+      border: 1px solid var(--panel-border); border-radius: 6px; color: var(--text-main); padding: 6px; font-size: 13px;
+    }
+    .member-row input.name {
+      flex: 1; min-width: 0; background: #101614;
+      border: 1px solid var(--panel-border); border-radius: 6px; color: var(--text-main); padding: 6px 8px; font-size: 13px;
+    }
+    .member-row select.roster-pick {
+      width: 108px; background: #101614;
+      border: 1px solid var(--panel-border); border-radius: 6px; color: var(--text-muted); padding: 6px 4px; font-size: 11px;
+    }
+    .share-url-box {
+      width: 100%; background: #101614; border: 1px solid var(--panel-border);
+      border-radius: 8px; color: var(--text-main); padding: 8px; font-size: 11px; word-break: break-all; resize: none;
+    }
+    .capture-preview {
+      width: 100%; max-height: 54vh; object-fit: contain;
+      border-radius: 8px; border: 1px solid var(--panel-border); background: #0d1210;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    /* トースト */
+    .toast {
+      position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+      background: rgba(16, 22, 20, 0.94); border: 1px solid var(--gold); color: var(--text-main);
+      padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- 上部バー -->
+  <div class="top-bar">
+    <div class="team-switch" role="tablist">
+      <button class="team-tab active" data-team="hawk">ホーク</button>
+      <button class="team-tab" data-team="eagle">イーグル</button>
+    </div>
+    <input id="playTitle" class="play-title" type="text" value="新しいプレー" placeholder="プレー名" />
+    <button class="btn" id="btnCapture" title="PNG画像として保存">PNG</button>
+    <button class="btn btn-gold" id="btnMembers">メンバー</button>
+    <button class="btn btn-line" id="btnShare">LINE</button>
+  </div>
+
+  <!-- ツールバー -->
+  <div class="tool-bar">
+    <button class="tool-btn active" data-mode="move">動かす</button>
+    <button class="tool-btn" data-mode="pen">ペン</button>
+    <button class="tool-btn" data-mode="erase">消す</button>
+    <button class="btn" id="btnUndo" title="直前の矢印・線を戻す">↩ 戻す</button>
+    <div class="pen-color active" data-color="#ecc554" style="background:#ecc554"></div>
+    <div class="pen-color" data-color="#ffffff" style="background:#ffffff"></div>
+    <div class="pen-color" data-color="#ff6b6b" style="background:#ff6b6b"></div>
+    <select id="formationSelect" class="mini-select" title="フォーメーション">
+      <option value="">並べ直す…</option>
+      <option value="2-4-1">2-4-1</option>
+      <option value="2-3-2">2-3-2</option>
+      <option value="3-2-2">3-2-2</option>
+      <option value="3-3-1">3-3-1</option>
+    </select>
+    <button class="btn" id="btnToggleOpponent">相手ON</button>
+    <button class="btn" id="btnToggleNames">名前ON</button>
+  </div>
+
+  <!-- ピッチ -->
+  <div class="pitch-wrap">
+    <div id="pitch" class="pitch mode-move">
+      <div class="pitch-lines">
+        <div class="line-border"></div>
+        <div class="half-line"></div>
+        <div class="center-circle"></div>
+        <div class="center-spot"></div>
+        <div class="pa-top"></div>
+        <div class="ga-top"></div>
+        <div class="pa-bottom"></div>
+        <div class="ga-bottom"></div>
+      </div>
+      <canvas id="drawCanvas"></canvas>
+      <div id="entitiesLayer"></div>
+    </div>
+  </div>
+
+  <!-- 下部タイムライン -->
+  <div class="bottom-bar">
+    <div class="scene-row" id="sceneRow"></div>
+    <input id="sceneComment" class="comment-input" type="text" placeholder="この場面のコメント（例：サイドに開いて縦パスを受ける）" />
+  </div>
+
+  <!-- メンバー編集＆プリセットモーダル -->
+  <div class="modal-backdrop" id="membersModal">
+    <div class="modal">
+      <h3 id="membersModalTitle">メンバー編集（ホーク）</h3>
+      <div class="preset-box">
+        <div class="preset-save-row">
+          <input id="presetNameInput" type="text" placeholder="プリセット名（例：ホーク 第1節）" />
+          <button class="btn btn-gold" id="btnSavePreset">プリセット保存</button>
+        </div>
+        <div class="preset-list" id="presetList"></div>
+      </div>
+      <div class="modal-body" id="membersList"></div>
+      <div class="modal-actions">
+        <button class="btn" id="closeMembers">閉じる</button>
+        <button class="btn btn-gold" id="saveMembers">反映</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PNGキャプチャプレビュー＆保存モーダル -->
+  <div class="modal-backdrop" id="captureModal">
+    <div class="modal">
+      <h3>戦術ボード PNG画像</h3>
+      <img id="capturePreview" class="capture-preview" alt="戦術ボードプレビュー" />
+      <div class="modal-actions">
+        <button class="btn" id="closeCapture">閉じる</button>
+        <button class="btn" id="btnSharePng">共有シート</button>
+        <button class="btn btn-gold" id="btnDownloadPng">PNGダウンロード</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LINEシェアモーダル -->
+  <div class="modal-backdrop" id="shareModal">
+    <div class="modal">
+      <h3>LINEで戦術をシェア</h3>
+      <div style="font-size:12px; color:var(--text-muted); line-height:1.5;">
+        ホーク・イーグル両チームの配置・名前・矢印・全シーンをURLに埋め込みました。<br />
+        <span id="urlLengthInfo" style="color:var(--gold); font-weight:700;"></span>
+      </div>
+      <textarea id="shareUrlBox" class="share-url-box" rows="4" readonly></textarea>
+      <div class="modal-actions">
+        <button class="btn" id="closeShare">閉じる</button>
+        <button class="btn btn-gold" id="btnCopyUrl">URLコピー</button>
+        <button class="btn btn-line" id="btnSendLine">LINEで送る</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ★ 本番でLIFFアプリとして動かす場合は、ここにLIFF IDを入力してください
+    const LIFF_ID = '';
+    const STORAGE_KEY = 'tactical_board_8v8_v3';
+    const PRESET_KEY = 'tactical_board_8v8_presets_v3';
+
+    const TEAM_LABELS = { hawk: 'ホーク', eagle: 'イーグル' };
+
+    const DEFAULT_ROSTER = [
+      'さとる', 'ぜんいち', 'かずよし', 'だいち', 'はると', 'さくたろう',
+      'いたる', 'かえで', 'れんと', 'みなと', 'ひなた', 'はるた',
+      'たくみ', 'いつき', 'まさゆき', 'かなた', 'みやひな', 'にどりく',
+      'かなう', 'あつや', 'つよし', 'とらのすけ'
+    ];
+
+    const HAWK_DEFAULT = ['さとる', 'ぜんいち', 'かずよし', 'だいち', 'はると', 'さくたろう', 'いたる', 'かえで'];
+    const EAGLE_DEFAULT = ['れんと', 'みなと', 'ひなた', 'はるた', 'たくみ', 'いつき', 'まさゆき', 'かなた'];
+
+    const FORMATIONS = {
+      '2-4-1': [
+        [50, 90], [28, 76], [72, 76],
+        [20, 56], [42, 60], [58, 60], [80, 56], [50, 40]
+      ],
+      '2-3-2': [
+        [50, 90], [30, 76], [70, 76],
+        [22, 57], [50, 59], [78, 57], [36, 39], [64, 39]
+      ],
+      '3-2-2': [
+        [50, 90], [24, 76], [50, 79], [76, 76],
+        [34, 58], [66, 58], [36, 40], [64, 40]
+      ],
+      '3-3-1': [
+        [50, 90], [24, 76], [50, 79], [76, 76],
+        [22, 56], [50, 58], [78, 56], [50, 39]
+      ]
+    };
+
+    function buildPlayers(homeNames) {
+      const homePos = FORMATIONS['2-4-1'];
+      return [
+        ...homePos.map((_, i) => ({
+          id: `h${i + 1}`, team: 'home', gk: i === 0,
+          num: String(i + 1), name: homeNames[i] || `選手${i + 1}`
+        })),
+        ...[
+          [50, 10], [30, 24], [70, 24],
+          [22, 43], [50, 41], [78, 43], [36, 61], [64, 61]
+        ].map((_, i) => ({
+          id: `a${i + 1}`, team: 'away', gk: i === 0,
+          num: String(i + 1), name: ''
+        }))
+      ];
+    }
+
+    function createTeamBoard(title, homeNames) {
+      const homePos = FORMATIONS['2-4-1'];
+      const pos = { ball: [50, 50] };
+      homePos.forEach((p, i) => pos[`h${i + 1}`] = [...p]);
+      [
+        [50, 10], [30, 24], [70, 24],
+        [22, 43], [50, 41], [78, 43], [36, 61], [64, 61]
+      ].forEach((p, i) => pos[`a${i + 1}`] = [...p]);
+
+      return {
+        title,
+        players: buildPlayers(homeNames),
+        scenes: [{ pos, lines: [], comment: '' }]
+      };
+    }
+
+    function createDefaultState() {
+      return {
+        activeTeam: 'hawk',
+        showNames: true,
+        showOpponent: true,
+        teams: {
+          hawk: createTeamBoard('ホーク プレー1', HAWK_DEFAULT),
+          eagle: createTeamBoard('イーグル プレー1', EAGLE_DEFAULT)
+        }
+      };
+    }
+
+    let state = createDefaultState();
+    let currentSceneIdx = 0;
+    let mode = 'move';
+    let penColor = '#ecc554';
+    let isPlaying = false;
+    let liffReady = false;
+    let latestPngBlob = null;
+    let latestPngFilename = 'tactical-board.png';
+
+    const lineUndoStack = {};
+
+    const pitch = document.getElementById('pitch');
+    const entitiesLayer = document.getElementById('entitiesLayer');
+    const drawCanvas = document.getElementById('drawCanvas');
+    const ctx = drawCanvas.getContext('2d');
+    const playTitleInput = document.getElementById('playTitle');
+    const sceneCommentInput = document.getElementById('sceneComment');
+    const sceneRow = document.getElementById('sceneRow');
+    const btnUndo = document.getElementById('btnUndo');
+
+    function getBoard() {
+      return state.teams[state.activeTeam];
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function saveLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function undoKey(team, idx) {
+      return `${team}:${idx}`;
+    }
+    function getUndoStack(team, idx) {
+      const k = undoKey(team, idx);
+      if (!lineUndoStack[k]) lineUndoStack[k] = [];
+      return lineUndoStack[k];
+    }
+    function pushUndoSnapshot(team, idx) {
+      const stack = getUndoStack(team, idx);
+      const curLines = state.teams[team].scenes[idx].lines || [];
+      stack.push(JSON.parse(JSON.stringify(curLines)));
+      if (stack.length > 30) stack.shift();
+      updateUndoButton();
+    }
+    function updateUndoButton() {
+      const stack = getUndoStack(state.activeTeam, currentSceneIdx);
+      btnUndo.disabled = stack.length === 0 || isPlaying;
+    }
+
+    // URL圧縮・復元（サーバー不要）
+    function bytesToBase64Url(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function base64UrlToBytes(b64u) {
+      const b64 = b64u.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      const bin = atob(b64 + pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+    async function encodeStateToHash(obj) {
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(obj));
+      if (typeof CompressionStream !== 'undefined') {
+        const cs = new CompressionStream('deflate-raw');
+        const writer = cs.writable.getWriter();
+        writer.write(jsonBytes);
+        writer.close();
+        const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+        return 'z.' + bytesToBase64Url(compressed);
+      }
+      return 'j.' + bytesToBase64Url(jsonBytes);
+    }
+    async function decodeStateFromHash(str) {
+      if (str.startsWith('z.') && typeof DecompressionStream !== 'undefined') {
+        const bytes = base64UrlToBytes(str.slice(2));
+        const ds = new DecompressionStream('deflate-raw');
+        const writer = ds.writable.getWriter();
+        writer.write(bytes);
+        writer.close();
+        const decompressed = await new Response(ds.readable).text();
+        return JSON.parse(decompressed);
+      }
+      if (str.startsWith('j.')) {
+        const bytes = base64UrlToBytes(str.slice(2));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+      return null;
+    }
+
+    function resizeCanvas() {
+      const rect = pitch.getBoundingClientRect();
+      drawCanvas.width = rect.width * devicePixelRatio;
+      drawCanvas.height = rect.height * devicePixelRatio;
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      renderLines();
+    }
+
+    function renderEntities(animate = false) {
+      const board = getBoard();
+      const scene = board.scenes[currentSceneIdx];
+      entitiesLayer.innerHTML = '';
+
+      const ballEl = createEntityEl('ball', '', '', true, false, scene.pos.ball, animate, 'home');
+      entitiesLayer.appendChild(ballEl);
+
+      board.players.forEach(p => {
+        if (p.team === 'away' && state.showOpponent === false) return;
+        const el = createEntityEl(p.id, p.num, p.name, false, p.gk, scene.pos[p.id], animate, p.team);
+        entitiesLayer.appendChild(el);
+      });
+    }
+
+    function createEntityEl(id, num, name, isBall, isGk, coords, animate, team) {
+      const el = document.createElement('div');
+      el.className = 'entity' + (animate ? ' animating' : '');
+      el.style.left = coords[0] + '%';
+      el.style.top = coords[1] + '%';
+      el.dataset.id = id;
+
+      const token = document.createElement('div');
+      token.className = isBall
+        ? 'token ball'
+        : `token ${team} ${state.activeTeam}${isGk ? ' gk' : ''}`;
+      token.textContent = isBall ? '' : num;
+      el.appendChild(token);
+
+      if (!isBall && state.showNames && name) {
+        const lbl = document.createElement('div');
+        lbl.className = 'player-name';
+        lbl.textContent = name;
+        el.appendChild(lbl);
+      }
+
+      let dragging = false;
+      el.addEventListener('pointerdown', (e) => {
+        if (mode !== 'move' || isPlaying) return;
+        e.stopPropagation();
+        dragging = true;
+        el.classList.remove('animating');
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const rect = pitch.getBoundingClientRect();
+        const x = Math.max(4, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100));
+        const y = Math.max(4, Math.min(96, ((e.clientY - rect.top) / rect.height) * 100));
+        el.style.left = x + '%';
+        el.style.top = y + '%';
+        getBoard().scenes[currentSceneIdx].pos[id] = [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+      });
+      el.addEventListener('pointerup', () => {
+        if (!dragging) return;
+        dragging = false;
+        saveLocal();
+      });
+
+      if (!isBall) {
+        el.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          const p = getBoard().players.find(pl => pl.id === id);
+          if (!p) return;
+          const nextName = prompt(`背番号 ${p.num} の名前を入力`, p.name);
+          if (nextName !== null) {
+            p.name = nextName.trim();
+            saveLocal();
+            renderEntities();
+          }
+        });
+      }
+
+      return el;
+    }
+
+    function drawLinesToContext(targetCtx, w, h, lines, scale = 1) {
+      lines.forEach(line => {
+        if (!line.pts || line.pts.length < 2) return;
+        targetCtx.strokeStyle = line.color;
+        targetCtx.fillStyle = line.color;
+        targetCtx.lineWidth = 3 * scale;
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+        targetCtx.beginPath();
+        line.pts.forEach((pt, idx) => {
+          const x = (pt[0] / 100) * w;
+          const y = (pt[1] / 100) * h;
+          if (idx === 0) targetCtx.moveTo(x, y);
+          else targetCtx.lineTo(x, y);
+        });
+        targetCtx.stroke();
+
+        const p1 = line.pts[line.pts.length - 2];
+        const p2 = line.pts[line.pts.length - 1];
+        const x1 = (p1[0] / 100) * w, y1 = (p1[1] / 100) * h;
+        const x2 = (p2[0] / 100) * w, y2 = (p2[1] / 100) * h;
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const head = 10 * scale;
+        targetCtx.beginPath();
+        targetCtx.moveTo(x2, y2);
+        targetCtx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+        targetCtx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+        targetCtx.closePath();
+        targetCtx.fill();
+      });
+    }
+
+    function renderLines() {
+      const rect = pitch.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      const lines = getBoard().scenes[currentSceneIdx].lines || [];
+      drawLinesToContext(ctx, rect.width, rect.height, lines, 1);
+    }
+
+    // PNG画像キャプチャ生成
+    async function generateCaptureBlob() {
+      const board = getBoard();
+      const teamLabel = TEAM_LABELS[state.activeTeam];
+      const pw = 1000, ph = 1360, headerH = 84;
+      const comment = (board.scenes[currentSceneIdx].comment || '').trim();
+      const footerH = comment ? 92 : 36;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = pw;
+      canvas.height = headerH + ph + footerH;
+      const c = canvas.getContext('2d');
+
+      c.fillStyle = '#101614';
+      c.fillRect(0, 0, canvas.width, canvas.height);
+
+      c.fillStyle = state.activeTeam === 'hawk' ? '#ecc554' : '#4fc3f7';
+      c.font = 'bold 28px sans-serif';
+      c.textBaseline = 'middle';
+      c.fillText(`[${teamLabel}] ${board.title || '新しいプレー'}`, 28, headerH / 2);
+
+      c.fillStyle = '#9aa8a3';
+      c.font = 'bold 22px sans-serif';
+      c.textAlign = 'right';
+      c.fillText(`場面 ${currentSceneIdx + 1}/${board.scenes.length}`, pw - 28, headerH / 2);
+      c.textAlign = 'left';
+
+      const py = headerH;
+      for (let i = 0; i < 10; i++) {
+        c.fillStyle = i % 2 === 0 ? '#1f5f35' : '#266f3f';
+        c.fillRect(0, py + (ph / 10) * i, pw, ph / 10 + 1);
+      }
+
+      const padX = pw * 0.03, padY = ph * 0.03;
+      c.strokeStyle = 'rgba(255,255,255,0.85)';
+      c.lineWidth = 4;
+      c.strokeRect(padX, py + padY, pw - padX * 2, ph - padY * 2);
+
+      const midY = py + ph * 0.5;
+      c.beginPath(); c.moveTo(padX, midY); c.lineTo(pw - padX, midY); c.stroke();
+      c.beginPath(); c.arc(pw * 0.5, midY, pw * 0.11, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      c.beginPath(); c.arc(pw * 0.5, midY, 7, 0, Math.PI * 2); c.fill();
+
+      const paW = pw * 0.48, paH = ph * 0.17;
+      c.strokeRect((pw - paW) / 2, py + padY, paW, paH - padY);
+      c.strokeRect((pw - paW) / 2, py + ph - paH, paW, paH - padY);
+      const gaW = pw * 0.22, gaH = ph * 0.06;
+      c.strokeRect((pw - gaW) / 2, py + padY, gaW, gaH - padY);
+      c.strokeRect((pw - gaW) / 2, py + ph - gaH, gaW, gaH - padY);
+
+      c.save();
+      c.translate(0, py);
+      drawLinesToContext(c, pw, ph, board.scenes[currentSceneIdx].lines || [], 2.2);
+      c.restore();
+
+      const scene = board.scenes[currentSceneIdx];
+      board.players.forEach(p => {
+        if (p.team === 'away' && state.showOpponent === false) return;
+        const coords = scene.pos[p.id] || [50, 50];
+        const x = (coords[0] / 100) * pw;
+        const y = py + (coords[1] / 100) * ph;
+        const r = 30;
+
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+        if (p.team === 'home') c.fillStyle = p.gk ? '#64b5f6' : (state.activeTeam === 'hawk' ? '#ecc554' : '#4fc3f7');
+        else c.fillStyle = p.gk ? '#f08c4b' : '#f2f5f4';
+        c.fill(); c.lineWidth = 4; c.strokeStyle = '#121715'; c.stroke();
+
+        c.fillStyle = p.team === 'home' ? (p.gk ? '#0e1e2c' : '#151917') : (p.gk ? '#1c1008' : '#1a211e');
+        c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(p.num || '', x, y + 1);
+
+        if (state.showNames && p.name) {
+          c.font = 'bold 20px sans-serif';
+          const tw = c.measureText(p.name).width + 14;
+          c.fillStyle = 'rgba(0,0,0,0.68)';
+          c.fillRect(x - tw / 2, y + r + 5, tw, 28);
+          c.fillStyle = '#ffffff';
+          c.fillText(p.name, x, y + r + 19);
+        }
+      });
+
+      const bCoords = scene.pos.ball || [50, 50];
+      c.beginPath();
+      c.arc((bCoords[0] / 100) * pw, py + (bCoords[1] / 100) * ph, 18, 0, Math.PI * 2);
+      c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#111111'; c.stroke();
+
+      if (comment) {
+        c.fillStyle = '#f4f6f5'; c.font = 'bold 24px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.fillText(`💬 ${comment}`, 28, py + ph + footerH / 2);
+      }
+      return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    }
+
+    // ペン描画・消去
+    let drawing = false, activeLine = null;
+    drawCanvas.addEventListener('pointerdown', (e) => {
+      if (isPlaying) return;
+      const rect = pitch.getBoundingClientRect();
+      const x = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
+      const y = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
+      const scene = getBoard().scenes[currentSceneIdx];
+      if (mode === 'pen') {
+        pushUndoSnapshot(state.activeTeam, currentSceneIdx);
+        drawing = true;
+        activeLine = { color: penColor, pts: [[x, y]] };
+        scene.lines.push(activeLine);
+        drawCanvas.setPointerCapture(e.pointerId);
+      } else if (mode === 'erase') {
+        const before = scene.lines;
+        const after = before.filter(l => !l.pts.some(pt => Math.hypot(pt[0] - x, pt[1] - y) < 6));
+        if (after.length !== before.length) {
+          pushUndoSnapshot(state.activeTeam, currentSceneIdx);
+          scene.lines = after;
+          renderLines();
+          saveLocal();
+        }
+      }
+    });
+    drawCanvas.addEventListener('pointermove', (e) => {
+      if (!drawing || !activeLine) return;
+      const rect = pitch.getBoundingClientRect();
+      const x = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
+      const y = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
+      activeLine.pts.push([x, y]);
+      renderLines();
+    });
+    drawCanvas.addEventListener('pointerup', () => {
+      if (!drawing) return;
+      drawing = false; activeLine = null; saveLocal();
+    });
+
+    btnUndo.addEventListener('click', () => {
+      const stack = getUndoStack(state.activeTeam, currentSceneIdx);
+      if (stack.length === 0) return;
+      getBoard().scenes[currentSceneIdx].lines = stack.pop();
+      updateUndoButton(); renderLines(); saveLocal();
+      showToast('矢印を1つ戻しました');
+    });
+
+    function renderScenes() {
+      const board = getBoard();
+      if (currentSceneIdx >= board.scenes.length) currentSceneIdx = 0;
+      sceneRow.innerHTML = '';
+      board.scenes.forEach((_, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'scene-btn' + (idx === currentSceneIdx ? ' active' : '');
+        btn.textContent = idx === 0 ? '1 開始' : String(idx + 1);
+        btn.onclick = () => { currentSceneIdx = idx; renderAll(true); };
+        sceneRow.appendChild(btn);
+      });
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'scene-btn';
+      addBtn.textContent = '＋ 次の場面';
+      addBtn.onclick = () => {
+        const cur = board.scenes[currentSceneIdx];
+        board.scenes.push({ pos: JSON.parse(JSON.stringify(cur.pos)), lines: [], comment: '' });
+        currentSceneIdx = board.scenes.length - 1;
+        saveLocal(); renderAll(false);
+      };
+      sceneRow.appendChild(addBtn);
+
+      if (board.scenes.length > 1) {
+        const playBtn = document.createElement('button');
+        playBtn.className = 'scene-btn';
+        playBtn.style.background = '#ecc554'; playBtn.style.color = '#151917';
+        playBtn.textContent = isPlaying ? '■ 停止' : '▶ 再生';
+        playBtn.onclick = playAnimation;
+        sceneRow.appendChild(playBtn);
+      }
+      sceneCommentInput.value = board.scenes[currentSceneIdx].comment || '';
+      updateUndoButton();
+    }
+
+    function playAnimation() {
+      const board = getBoard();
+      if (isPlaying || board.scenes.length < 2) return;
+      isPlaying = true; currentSceneIdx = 0; renderAll(false);
+      const step = () => {
+        if (!isPlaying) return;
+        if (currentSceneIdx < board.scenes.length - 1) {
+          currentSceneIdx++; renderAll(true); setTimeout(step, 1000);
+        } else { isPlaying = false; renderScenes(); }
+      };
+      setTimeout(step, 500);
+    }
+
+    function renderAll(animate = false) {
+      document.querySelectorAll('.team-tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.team === state.activeTeam);
+      });
+      playTitleInput.value = getBoard().title || '';
+      document.getElementById('btnToggleNames').textContent = state.showNames ? '名前ON' : '名前OFF';
+      document.getElementById('btnToggleOpponent').textContent = state.showOpponent ? '相手ON' : '相手OFF';
+      renderEntities(animate);
+      renderLines();
+      renderScenes();
+    }
+
+    // チーム切替
+    document.querySelectorAll('.team-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        if (state.activeTeam === tab.dataset.team) return;
+        isPlaying = false;
+        state.activeTeam = tab.dataset.team;
+        currentSceneIdx = 0;
+        saveLocal();
+        renderAll(false);
+        showToast(`${TEAM_LABELS[state.activeTeam]}に切り替えました`);
+      });
+    });
+
+    // UIイベント
+    playTitleInput.addEventListener('input', () => { getBoard().title = playTitleInput.value; saveLocal(); });
+    sceneCommentInput.addEventListener('input', () => { getBoard().scenes[currentSceneIdx].comment = sceneCommentInput.value; saveLocal(); });
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = btn.dataset.mode;
+        pitch.className = `pitch mode-${mode}`;
+      });
+    });
+    document.querySelectorAll('.pen-color').forEach(dot => {
+      dot.addEventListener('click', () => {
+        document.querySelectorAll('.pen-color').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active'); penColor = dot.dataset.color;
+      });
+    });
+    document.getElementById('formationSelect').addEventListener('change', (e) => {
+      const f = FORMATIONS[e.target.value];
+      if (!f) return;
+      f.forEach((pt, i) => { getBoard().scenes[currentSceneIdx].pos[`h${i + 1}`] = [...pt]; });
+      e.target.value = '';
+      saveLocal(); renderEntities(true);
+      showToast('フォーメーションを並べ直しました');
+    });
+    document.getElementById('btnToggleOpponent').addEventListener('click', () => {
+      state.showOpponent = !state.showOpponent;
+      saveLocal(); renderAll(false);
+    });
+    document.getElementById('btnToggleNames').addEventListener('click', () => {
+      state.showNames = !state.showNames;
+      saveLocal(); renderAll(false);
+    });
+
+    // PNGキャプチャモーダル
+    const captureModal = document.getElementById('captureModal');
+    document.getElementById('btnCapture').addEventListener('click', async () => {
+      const blob = await generateCaptureBlob();
+      if (!blob) return showToast('PNG生成に失敗しました');
+      latestPngBlob = blob;
+      const safeTitle = `${TEAM_LABELS[state.activeTeam]}_${getBoard().title || 'tactical'}`.replace(/[\\/:*?"<>|]/g, '_');
+      latestPngFilename = `${safeTitle}_scene${currentSceneIdx + 1}.png`;
+      document.getElementById('capturePreview').src = URL.createObjectURL(blob);
+      captureModal.classList.add('open');
+    });
+    document.getElementById('closeCapture').addEventListener('click', () => captureModal.classList.remove('open'));
+    document.getElementById('btnDownloadPng').addEventListener('click', () => {
+      if (!latestPngBlob) return;
+      const url = URL.createObjectURL(latestPngBlob);
+      const a = document.createElement('a'); a.href = url; a.download = latestPngFilename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('PNGをダウンロードしました');
+    });
+    document.getElementById('btnSharePng').addEventListener('click', async () => {
+      if (!latestPngBlob) return;
+      const file = new File([latestPngBlob], latestPngFilename, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: getBoard().title || '戦術ボード' }); } catch (e) {}
+      } else { showToast('この端末は共有シート非対応です'); }
+    });
+
+    // メンバープリセット管理
+    function getDefaultPresets() {
+      return [
+        { name: 'ホーク（初期8名）', players: buildPlayers(HAWK_DEFAULT) },
+        { name: 'イーグル（初期8名）', players: buildPlayers(EAGLE_DEFAULT) }
+      ];
+    }
+    function loadPresets() {
+      try {
+        const raw = localStorage.getItem(PRESET_KEY);
+        if (!raw) return getDefaultPresets();
+        const parsed = JSON.parse(raw);
+        return parsed.length ? parsed : getDefaultPresets();
+      } catch (e) { return getDefaultPresets(); }
+    }
+    function savePresets(list) {
+      try { localStorage.setItem(PRESET_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+    function collectMembersFromModal() {
+      const draft = JSON.parse(JSON.stringify(getBoard().players));
+      document.querySelectorAll('#membersList .num').forEach(el => { draft[el.dataset.idx].num = el.value.trim(); });
+      document.querySelectorAll('#membersList .name').forEach(el => { draft[el.dataset.idx].name = el.value.trim(); });
+      return draft;
+    }
+    function renderMemberRows(playersData) {
+      const list = document.getElementById('membersList');
+      list.innerHTML = '';
+      const optionsHtml = ['<option value="">22名から選択…</option>']
+        .concat(DEFAULT_ROSTER.map(n => `<option value="${n}">${n}</option>`)).join('');
+      playersData.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'member-row';
+        row.innerHTML = `
+          <span style="font-size:11px; color:var(--text-muted); width:20px;">${p.team === 'home' ? '自' : '相'}</span>
+          <input class="num" type="text" data-idx="${idx}" value="${p.num}" />
+          <input class="name" type="text" data-idx="${idx}" value="${p.name}" placeholder="選手名" />
+          ${p.team === 'home' ? `<select class="roster-pick" data-idx="${idx}">${optionsHtml}</select>` : ''}
+        `;
+        list.appendChild(row);
+      });
+      list.querySelectorAll('.roster-pick').forEach(sel => {
+        sel.addEventListener('change', (e) => {
+          if (!e.target.value) return;
+          const input = list.querySelector(`.name[data-idx="${e.target.dataset.idx}"]`);
+          if (input) input.value = e.target.value;
+          e.target.value = '';
+        });
+      });
+    }
+    function renderPresetChips() {
+      const presets = loadPresets();
+      const wrap = document.getElementById('presetList');
+      wrap.innerHTML = '';
+      presets.forEach((pr, i) => {
+        const chip = document.createElement('div');
+        chip.className = 'preset-chip';
+        chip.innerHTML = `<span>${pr.name}</span><button type="button" data-load="${i}">読込</button><button type="button" class="del" data-del="${i}">×</button>`;
+        wrap.appendChild(chip);
+      });
+      wrap.querySelectorAll('[data-load]').forEach(btn => {
+        btn.onclick = () => {
+          const pr = loadPresets()[btn.dataset.load];
+          if (!pr) return;
+          renderMemberRows(pr.players);
+          showToast(`「${pr.name}」を読み込みました`);
+        };
+      });
+      wrap.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = () => {
+          const list = loadPresets();
+          const removed = list.splice(btn.dataset.del, 1)[0];
+          savePresets(list); renderPresetChips();
+          if (removed) showToast(`「${removed.name}」を削除しました`);
+        };
+      });
+    }
+
+    const membersModal = document.getElementById('membersModal');
+    document.getElementById('btnMembers').addEventListener('click', () => {
+      document.getElementById('membersModalTitle').textContent = `メンバー編集（${TEAM_LABELS[state.activeTeam]}）`;
+      renderPresetChips();
+      renderMemberRows(getBoard().players);
+      membersModal.classList.add('open');
+    });
+    document.getElementById('btnSavePreset').addEventListener('click', () => {
+      const nameInput = document.getElementById('presetNameInput');
+      const presetName = nameInput.value.trim() || `${TEAM_LABELS[state.activeTeam]}_${loadPresets().length + 1}`;
+      const playersSnapshot = collectMembersFromModal();
+      const list = loadPresets();
+      const existingIdx = list.findIndex(p => p.name === presetName);
+      if (existingIdx >= 0) list[existingIdx].players = playersSnapshot;
+      else list.unshift({ name: presetName, players: playersSnapshot });
+      savePresets(list.slice(0, 20));
+      nameInput.value = ''; renderPresetChips();
+      showToast(`プリセット「${presetName}」を保存しました`);
+    });
+    document.getElementById('closeMembers').addEventListener('click', () => membersModal.classList.remove('open'));
+    document.getElementById('saveMembers').addEventListener('click', () => {
+      getBoard().players = collectMembersFromModal();
+      saveLocal(); renderEntities(false); membersModal.classList.remove('open');
+      showToast('メンバー名を反映しました');
+    });
+
+    // LINEシェア（URL埋め込み方式）
+    const shareModal = document.getElementById('shareModal');
+    let latestShareUrl = '';
+    document.getElementById('btnShare').addEventListener('click', async () => {
+      try {
+        const encoded = await encodeStateToHash(state);
+        latestShareUrl = `${location.href.split('#')[0]}#d=${encoded}`;
+        document.getElementById('shareUrlBox').value = latestShareUrl;
+        document.getElementById('urlLengthInfo').textContent = `URL長: ${latestShareUrl.length} 文字`;
+        shareModal.classList.add('open');
+      } catch (e) { showToast('URL生成に失敗しました'); }
+    });
+    document.getElementById('closeShare').addEventListener('click', () => shareModal.classList.remove('open'));
+    document.getElementById('btnCopyUrl').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(latestShareUrl);
+      showToast('共有URLをコピーしました');
+    });
+    document.getElementById('btnSendLine').addEventListener('click', async () => {
+      const board = getBoard();
+      const text = `⚽ [${TEAM_LABELS[state.activeTeam]}] ${board.title || '8人制サッカー戦術'}\n${board.scenes[0].comment || '戦術ボードをチェックしてください'}\n${latestShareUrl}`;
+      if (liffReady && window.liff && liff.isApiAvailable('shareTargetPicker')) {
+        await liff.shareTargetPicker([{ type: 'text', text }]);
+      } else {
+        window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank');
+      }
+    });
+
+    // 初期化
+    async function init() {
+      if (LIFF_ID && window.liff) {
+        try { await liff.init({ liffId: LIFF_ID }); liffReady = true; } catch (e) {}
+      }
+      const hash = location.hash || '';
+      if (hash.startsWith('#d=')) {
+        try {
+          const decoded = await decodeStateFromHash(hash.slice(3));
+          if (decoded && decoded.teams && decoded.teams.hawk && decoded.teams.eagle) {
+            state = decoded;
+            showToast('共有された戦術を読み込みました');
+          }
+        } catch (e) {}
+      } else {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) state = JSON.parse(saved);
+        } catch (e) {}
+      }
+      resizeCanvas();
+      renderAll(false);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    init();
+  </script>
+</body>
+</html>
