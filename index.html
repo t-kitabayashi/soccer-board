@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>8人制サッカー戦術ボード（ホーク / イーグル）</title>
-  <!-- LIFF SDK（本番でLIFF IDを設定すると shareTargetPicker が動きます） -->
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
@@ -166,24 +165,37 @@
       flex-shrink: 0;
     }
 
-    /* ピッチ領域 */
+    /* ピッチ領域（3D perspective 対応） */
     .pitch-wrap {
       flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 8px;
+      padding: 10px;
       min-height: 0;
       position: relative;
+      perspective: 900px;
+      overflow: hidden;
     }
-    .pitch {
-      position: relative;
+    .pitch-stage {
       height: 100%;
       max-height: 100%;
       aspect-ratio: 50 / 68;
       max-width: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pitch-wrap.view-3d .pitch-stage {
+      transform: rotateX(46deg) scale(0.92) translateY(-6%);
+    }
+    .pitch {
+      position: relative;
+      width: 100%;
+      height: 100%;
       border-radius: 8px;
-      overflow: hidden;
       background: repeating-linear-gradient(
         to bottom,
         var(--pitch-dark) 0%,
@@ -191,8 +203,15 @@
         var(--pitch-light) 10%,
         var(--pitch-light) 20%
       );
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
       touch-action: none;
+      transform-style: preserve-3d;
+    }
+    /* 3D時のピッチの厚み（側面） */
+    .pitch-wrap.view-3d .pitch {
+      box-shadow:
+        0 10px 0 #133b21,
+        0 26px 40px rgba(0, 0, 0, 0.68);
     }
 
     /* ピッチライン */
@@ -224,18 +243,26 @@
     .pitch.mode-pen #drawCanvas,
     .pitch.mode-erase #drawCanvas { pointer-events: auto; }
 
-    /* 選手・ボール */
+    /* 選手・ボール（3D時は手前に起こすビルボード） */
     .entity {
       position: absolute;
       transform: translate(-50%, -50%);
+      transform-origin: center center;
       z-index: 10;
       display: flex;
       flex-direction: column;
       align-items: center;
       touch-action: none;
       cursor: grab;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .entity.animating { transition: left 0.65s ease-in-out, top 0.65s ease-in-out; }
+    .pitch-wrap.view-3d .entity {
+      transform: translate(-50%, -80%) rotateX(-46deg);
+      transform-origin: center bottom;
+    }
+    .entity.animating {
+      transition: left 0.65s ease-in-out, top 0.65s ease-in-out, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
     .token {
       width: 30px;
       height: 30px;
@@ -246,7 +273,7 @@
       font-size: 13px;
       font-weight: 800;
       border: 2px solid #121715;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
     }
     .token.home.hawk { background: var(--gold); color: #151917; }
     .token.home.eagle { background: var(--eagle); color: #0c1a24; }
@@ -265,7 +292,7 @@
       font-size: 10px;
       font-weight: 700;
       color: #fff;
-      background: rgba(0, 0, 0, 0.62);
+      background: rgba(0, 0, 0, 0.68);
       padding: 1px 4px;
       border-radius: 4px;
       white-space: nowrap;
@@ -430,23 +457,26 @@
     </select>
     <button class="btn" id="btnToggleOpponent">相手ON</button>
     <button class="btn" id="btnToggleNames">名前ON</button>
+    <button class="btn" id="btnToggle3D">3D</button>
   </div>
 
   <!-- ピッチ -->
-  <div class="pitch-wrap">
-    <div id="pitch" class="pitch mode-move">
-      <div class="pitch-lines">
-        <div class="line-border"></div>
-        <div class="half-line"></div>
-        <div class="center-circle"></div>
-        <div class="center-spot"></div>
-        <div class="pa-top"></div>
-        <div class="ga-top"></div>
-        <div class="pa-bottom"></div>
-        <div class="ga-bottom"></div>
+  <div class="pitch-wrap" id="pitchWrap">
+    <div class="pitch-stage">
+      <div id="pitch" class="pitch mode-move">
+        <div class="pitch-lines">
+          <div class="line-border"></div>
+          <div class="half-line"></div>
+          <div class="center-circle"></div>
+          <div class="center-spot"></div>
+          <div class="pa-top"></div>
+          <div class="ga-top"></div>
+          <div class="pa-bottom"></div>
+          <div class="ga-bottom"></div>
+        </div>
+        <canvas id="drawCanvas"></canvas>
+        <div id="entitiesLayer"></div>
       </div>
-      <canvas id="drawCanvas"></canvas>
-      <div id="entitiesLayer"></div>
     </div>
   </div>
 
@@ -493,7 +523,7 @@
     <div class="modal">
       <h3>LINEで戦術をシェア</h3>
       <div style="font-size:12px; color:var(--text-muted); line-height:1.5;">
-        ホーク・イーグル両チームの配置・名前・矢印・全シーンをURLに埋め込みました。<br />
+        ホーク・イーグル両チームの配置・名前・矢印・全シーン・3D状態をURLに埋め込みました。<br />
         <span id="urlLengthInfo" style="color:var(--gold); font-weight:700;"></span>
       </div>
       <textarea id="shareUrlBox" class="share-url-box" rows="4" readonly></textarea>
@@ -508,7 +538,6 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    // ★ 本番でLIFFアプリとして動かす場合は、ここにLIFF IDを入力してください
     const LIFF_ID = '2013286106-4ZeGhFKA';
     const STORAGE_KEY = 'tactical_board_8v8_v3';
     const PRESET_KEY = 'tactical_board_8v8_presets_v3';
@@ -582,6 +611,7 @@
         activeTeam: 'hawk',
         showNames: true,
         showOpponent: true,
+        is3D: false,
         teams: {
           hawk: createTeamBoard('ホーク プレー1', HAWK_DEFAULT),
           eagle: createTeamBoard('イーグル プレー1', EAGLE_DEFAULT)
@@ -600,6 +630,7 @@
 
     const lineUndoStack = {};
 
+    const pitchWrap = document.getElementById('pitchWrap');
     const pitch = document.getElementById('pitch');
     const entitiesLayer = document.getElementById('entitiesLayer');
     const drawCanvas = document.getElementById('drawCanvas');
@@ -608,6 +639,7 @@
     const sceneCommentInput = document.getElementById('sceneComment');
     const sceneRow = document.getElementById('sceneRow');
     const btnUndo = document.getElementById('btnUndo');
+    const btnToggle3D = document.getElementById('btnToggle3D');
 
     function getBoard() {
       return state.teams[state.activeTeam];
@@ -624,9 +656,7 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
     }
 
-    function undoKey(team, idx) {
-      return `${team}:${idx}`;
-    }
+    function undoKey(team, idx) { return `${team}:${idx}`; }
     function getUndoStack(team, idx) {
       const k = undoKey(team, idx);
       if (!lineUndoStack[k]) lineUndoStack[k] = [];
@@ -644,7 +674,28 @@
       btnUndo.disabled = stack.length === 0 || isPlaying;
     }
 
-    // URL圧縮・復元（サーバー不要）
+    // 2D/3D対応の座標変換（画面座標 → ピッチ内%座標）
+    function clientToPitchPercent(clientX, clientY) {
+      const rect = pitch.getBoundingClientRect();
+      const rawX = ((clientX - rect.left) / rect.width) * 100;
+      const rawY = ((clientY - rect.top) / rect.height) * 100;
+      if (!state.is3D) {
+        return [
+          Math.max(4, Math.min(96, rawX)),
+          Math.max(4, Math.min(96, rawY))
+        ];
+      }
+      // 3D台形投影の簡易補正（奥ほど狭く見えるためxを補正）
+      const t = Math.max(0, Math.min(1, rawY / 100));
+      const spread = 0.72 + 0.28 * t;
+      const cx = (rawX - 50) / spread + 50;
+      return [
+        Math.max(4, Math.min(96, cx)),
+        Math.max(4, Math.min(96, rawY))
+      ];
+    }
+
+    // URL圧縮・復元
     function bytesToBase64Url(bytes) {
       let bin = '';
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -688,9 +739,10 @@
     }
 
     function resizeCanvas() {
-      const rect = pitch.getBoundingClientRect();
-      drawCanvas.width = rect.width * devicePixelRatio;
-      drawCanvas.height = rect.height * devicePixelRatio;
+      const w = pitch.offsetWidth || 300;
+      const h = pitch.offsetHeight || 408;
+      drawCanvas.width = w * devicePixelRatio;
+      drawCanvas.height = h * devicePixelRatio;
       ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
       renderLines();
     }
@@ -741,9 +793,7 @@
       });
       el.addEventListener('pointermove', (e) => {
         if (!dragging) return;
-        const rect = pitch.getBoundingClientRect();
-        const x = Math.max(4, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100));
-        const y = Math.max(4, Math.min(96, ((e.clientY - rect.top) / rect.height) * 100));
+        const [x, y] = clientToPitchPercent(e.clientX, e.clientY);
         el.style.left = x + '%';
         el.style.top = y + '%';
         getBoard().scenes[currentSceneIdx].pos[id] = [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
@@ -771,7 +821,8 @@
       return el;
     }
 
-    function drawLinesToContext(targetCtx, w, h, lines, scale = 1) {
+    function drawLinesToContext(targetCtx, w, h, lines, scale = 1, projectFn = null) {
+      const mapPt = (pt) => projectFn ? projectFn(pt[0], pt[1]) : [(pt[0] / 100) * w, (pt[1] / 100) * h];
       lines.forEach(line => {
         if (!line.pts || line.pts.length < 2) return;
         targetCtx.strokeStyle = line.color;
@@ -781,17 +832,14 @@
         targetCtx.lineJoin = 'round';
         targetCtx.beginPath();
         line.pts.forEach((pt, idx) => {
-          const x = (pt[0] / 100) * w;
-          const y = (pt[1] / 100) * h;
+          const [x, y] = mapPt(pt);
           if (idx === 0) targetCtx.moveTo(x, y);
           else targetCtx.lineTo(x, y);
         });
         targetCtx.stroke();
 
-        const p1 = line.pts[line.pts.length - 2];
-        const p2 = line.pts[line.pts.length - 1];
-        const x1 = (p1[0] / 100) * w, y1 = (p1[1] / 100) * h;
-        const x2 = (p2[0] / 100) * w, y2 = (p2[1] / 100) * h;
+        const [x1, y1] = mapPt(line.pts[line.pts.length - 2]);
+        const [x2, y2] = mapPt(line.pts[line.pts.length - 1]);
         const angle = Math.atan2(y2 - y1, x2 - x1);
         const head = 10 * scale;
         targetCtx.beginPath();
@@ -804,17 +852,19 @@
     }
 
     function renderLines() {
-      const rect = pitch.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
+      const w = pitch.offsetWidth || 300;
+      const h = pitch.offsetHeight || 408;
+      ctx.clearRect(0, 0, w, h);
       const lines = getBoard().scenes[currentSceneIdx].lines || [];
-      drawLinesToContext(ctx, rect.width, rect.height, lines, 1);
+      drawLinesToContext(ctx, w, h, lines, 1);
     }
 
-    // PNG画像キャプチャ生成
+    // PNG画像キャプチャ生成（2D / 3D両対応）
     async function generateCaptureBlob() {
       const board = getBoard();
       const teamLabel = TEAM_LABELS[state.activeTeam];
-      const pw = 1000, ph = 1360, headerH = 84;
+      const is3D = !!state.is3D;
+      const pw = 1000, ph = is3D ? 920 : 1360, headerH = 84;
       const comment = (board.scenes[currentSceneIdx].comment || '').trim();
       const footerH = comment ? 92 : 36;
 
@@ -829,7 +879,7 @@
       c.fillStyle = state.activeTeam === 'hawk' ? '#ecc554' : '#4fc3f7';
       c.font = 'bold 28px sans-serif';
       c.textBaseline = 'middle';
-      c.fillText(`[${teamLabel}] ${board.title || '新しいプレー'}`, 28, headerH / 2);
+      c.fillText(`[${teamLabel}${is3D ? ' / 3D' : ''}] ${board.title || '新しいプレー'}`, 28, headerH / 2);
 
       c.fillStyle = '#9aa8a3';
       c.font = 'bold 22px sans-serif';
@@ -838,64 +888,103 @@
       c.textAlign = 'left';
 
       const py = headerH;
+      const proj = (px, pyPct) => {
+        if (!is3D) return [(px / 100) * pw, py + (pyPct / 100) * ph];
+        const t = pyPct / 100;
+        const y = py + 70 + Math.pow(t, 1.18) * (ph - 130);
+        const topW = pw * 0.62;
+        const botW = pw * 0.94;
+        const curW = topW + (botW - topW) * t;
+        const x = (pw - curW) / 2 + (px / 100) * curW;
+        return [x, y];
+      };
+
+      const drawPoly = (pts, fill, stroke, lw = 4) => {
+        c.beginPath();
+        pts.forEach((p, idx) => {
+          const [x, y] = proj(p[0], p[1]);
+          if (idx === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        });
+        c.closePath();
+        if (fill) { c.fillStyle = fill; c.fill(); }
+        if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+      };
+
+      // ピッチストライプ
       for (let i = 0; i < 10; i++) {
-        c.fillStyle = i % 2 === 0 ? '#1f5f35' : '#266f3f';
-        c.fillRect(0, py + (ph / 10) * i, pw, ph / 10 + 1);
+        drawPoly([[0, i * 10], [100, i * 10], [100, (i + 1) * 10], [0, (i + 1) * 10]], i % 2 === 0 ? '#1f5f35' : '#266f3f');
+      }
+      if (is3D) {
+        const [blx, bly] = proj(0, 100), [brx, bry] = proj(100, 100);
+        c.fillStyle = '#133b21';
+        c.fillRect(blx, bly, brx - blx, 18);
       }
 
-      const padX = pw * 0.03, padY = ph * 0.03;
-      c.strokeStyle = 'rgba(255,255,255,0.85)';
-      c.lineWidth = 4;
-      c.strokeRect(padX, py + padY, pw - padX * 2, ph - padY * 2);
+      // ライン
+      drawPoly([[3, 3], [97, 3], [97, 97], [3, 97]], null, 'rgba(255,255,255,0.85)', 4);
+      const [h1x, h1y] = proj(3, 50), [h2x, h2y] = proj(97, 50);
+      c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(h1x, h1y); c.lineTo(h2x, h2y); c.stroke();
 
-      const midY = py + ph * 0.5;
-      c.beginPath(); c.moveTo(padX, midY); c.lineTo(pw - padX, midY); c.stroke();
-      c.beginPath(); c.arc(pw * 0.5, midY, pw * 0.11, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = 'rgba(255,255,255,0.85)';
-      c.beginPath(); c.arc(pw * 0.5, midY, 7, 0, Math.PI * 2); c.fill();
+      // センターサークル
+      c.beginPath();
+      for (let a = 0; a <= 40; a++) {
+        const ang = (a / 40) * Math.PI * 2;
+        const [x, y] = proj(50 + Math.cos(ang) * 11, 50 + Math.sin(ang) * 8);
+        if (a === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
 
-      const paW = pw * 0.48, paH = ph * 0.17;
-      c.strokeRect((pw - paW) / 2, py + padY, paW, paH - padY);
-      c.strokeRect((pw - paW) / 2, py + ph - paH, paW, paH - padY);
-      const gaW = pw * 0.22, gaH = ph * 0.06;
-      c.strokeRect((pw - gaW) / 2, py + padY, gaW, gaH - padY);
-      c.strokeRect((pw - gaW) / 2, py + ph - gaH, gaW, gaH - padY);
+      // ペナルティエリア＆ゴールエリア
+      drawPoly([[26, 3], [74, 3], [74, 17], [26, 17]], null, 'rgba(255,255,255,0.85)', 4);
+      drawPoly([[26, 83], [74, 83], [74, 97], [26, 97]], null, 'rgba(255,255,255,0.85)', 4);
+      drawPoly([[39, 3], [61, 3], [61, 9], [39, 9]], null, 'rgba(255,255,255,0.85)', 4);
+      drawPoly([[39, 91], [61, 91], [61, 97], [39, 97]], null, 'rgba(255,255,255,0.85)', 4);
 
-      c.save();
-      c.translate(0, py);
-      drawLinesToContext(c, pw, ph, board.scenes[currentSceneIdx].lines || [], 2.2);
-      c.restore();
+      // 矢印
+      drawLinesToContext(c, pw, ph, board.scenes[currentSceneIdx].lines || [], 2.2, proj);
 
+      // 選手（奥から順に描画）
       const scene = board.scenes[currentSceneIdx];
-      board.players.forEach(p => {
-        if (p.team === 'away' && state.showOpponent === false) return;
-        const coords = scene.pos[p.id] || [50, 50];
-        const x = (coords[0] / 100) * pw;
-        const y = py + (coords[1] / 100) * ph;
-        const r = 30;
+      const sorted = [...board.players]
+        .filter(p => !(p.team === 'away' && state.showOpponent === false))
+        .sort((a, b) => (scene.pos[a.id]?.[1] || 50) - (scene.pos[b.id]?.[1] || 50));
 
-        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+      sorted.forEach(p => {
+        const coords = scene.pos[p.id] || [50, 50];
+        const [x, y] = proj(coords[0], coords[1]);
+        const scale = is3D ? (0.76 + (coords[1] / 100) * 0.34) : 1;
+        const r = 30 * scale;
+
+        if (is3D) {
+          c.fillStyle = 'rgba(0,0,0,0.35)';
+          c.beginPath(); c.ellipse(x, y, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); c.fill();
+        }
+        const cy = is3D ? y - r * 0.75 : y;
+
+        c.beginPath(); c.arc(x, cy, r, 0, Math.PI * 2);
         if (p.team === 'home') c.fillStyle = p.gk ? '#64b5f6' : (state.activeTeam === 'hawk' ? '#ecc554' : '#4fc3f7');
         else c.fillStyle = p.gk ? '#f08c4b' : '#f2f5f4';
-        c.fill(); c.lineWidth = 4; c.strokeStyle = '#121715'; c.stroke();
+        c.fill(); c.lineWidth = 4 * scale; c.strokeStyle = '#121715'; c.stroke();
 
         c.fillStyle = p.team === 'home' ? (p.gk ? '#0e1e2c' : '#151917') : (p.gk ? '#1c1008' : '#1a211e');
-        c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText(p.num || '', x, y + 1);
+        c.font = `bold ${Math.round(25 * scale)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(p.num || '', x, cy + 1);
 
         if (state.showNames && p.name) {
-          c.font = 'bold 20px sans-serif';
-          const tw = c.measureText(p.name).width + 14;
-          c.fillStyle = 'rgba(0,0,0,0.68)';
-          c.fillRect(x - tw / 2, y + r + 5, tw, 28);
+          c.font = `bold ${Math.round(19 * scale)}px sans-serif`;
+          const tw = c.measureText(p.name).width + 12;
+          c.fillStyle = 'rgba(0,0,0,0.72)';
+          c.fillRect(x - tw / 2, cy + r + 4, tw, Math.round(25 * scale));
           c.fillStyle = '#ffffff';
-          c.fillText(p.name, x, y + r + 19);
+          c.fillText(p.name, x, cy + r + 4 + Math.round(12.5 * scale));
         }
       });
 
       const bCoords = scene.pos.ball || [50, 50];
+      const [bx, by] = proj(bCoords[0], bCoords[1]);
       c.beginPath();
-      c.arc((bCoords[0] / 100) * pw, py + (bCoords[1] / 100) * ph, 18, 0, Math.PI * 2);
+      c.arc(bx, is3D ? by - 12 : by, 16, 0, Math.PI * 2);
       c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#111111'; c.stroke();
 
       if (comment) {
@@ -909,9 +998,9 @@
     let drawing = false, activeLine = null;
     drawCanvas.addEventListener('pointerdown', (e) => {
       if (isPlaying) return;
-      const rect = pitch.getBoundingClientRect();
-      const x = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
-      const y = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
+      const [rx, ry] = clientToPitchPercent(e.clientX, e.clientY);
+      const x = Math.round(rx * 10) / 10;
+      const y = Math.round(ry * 10) / 10;
       const scene = getBoard().scenes[currentSceneIdx];
       if (mode === 'pen') {
         pushUndoSnapshot(state.activeTeam, currentSceneIdx);
@@ -932,10 +1021,8 @@
     });
     drawCanvas.addEventListener('pointermove', (e) => {
       if (!drawing || !activeLine) return;
-      const rect = pitch.getBoundingClientRect();
-      const x = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
-      const y = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
-      activeLine.pts.push([x, y]);
+      const [rx, ry] = clientToPitchPercent(e.clientX, e.clientY);
+      activeLine.pts.push([Math.round(rx * 10) / 10, Math.round(ry * 10) / 10]);
       renderLines();
     });
     drawCanvas.addEventListener('pointerup', () => {
@@ -999,6 +1086,12 @@
       setTimeout(step, 500);
     }
 
+    function apply3DState() {
+      pitchWrap.classList.toggle('view-3d', !!state.is3D);
+      btnToggle3D.textContent = state.is3D ? '2D' : '3D';
+      btnToggle3D.classList.toggle('btn-gold', !!state.is3D);
+    }
+
     function renderAll(animate = false) {
       document.querySelectorAll('.team-tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.team === state.activeTeam);
@@ -1006,10 +1099,19 @@
       playTitleInput.value = getBoard().title || '';
       document.getElementById('btnToggleNames').textContent = state.showNames ? '名前ON' : '名前OFF';
       document.getElementById('btnToggleOpponent').textContent = state.showOpponent ? '相手ON' : '相手OFF';
+      apply3DState();
       renderEntities(animate);
       renderLines();
       renderScenes();
     }
+
+    // 3D切替
+    btnToggle3D.addEventListener('click', () => {
+      state.is3D = !state.is3D;
+      saveLocal();
+      apply3DState();
+      showToast(state.is3D ? '3D俯瞰ビューに切り替えました' : '2D平面ビューに切り替えました');
+    });
 
     // チーム切替
     document.querySelectorAll('.team-tab').forEach(tab => {
@@ -1024,7 +1126,6 @@
       });
     });
 
-    // UIイベント
     playTitleInput.addEventListener('input', () => { getBoard().title = playTitleInput.value; saveLocal(); });
     sceneCommentInput.addEventListener('input', () => { getBoard().scenes[currentSceneIdx].comment = sceneCommentInput.value; saveLocal(); });
     document.querySelectorAll('.tool-btn').forEach(btn => {
@@ -1065,7 +1166,7 @@
       if (!blob) return showToast('PNG生成に失敗しました');
       latestPngBlob = blob;
       const safeTitle = `${TEAM_LABELS[state.activeTeam]}_${getBoard().title || 'tactical'}`.replace(/[\\/:*?"<>|]/g, '_');
-      latestPngFilename = `${safeTitle}_scene${currentSceneIdx + 1}.png`;
+      latestPngFilename = `${safeTitle}_scene${currentSceneIdx + 1}${state.is3D ? '_3d' : ''}.png`;
       document.getElementById('capturePreview').src = URL.createObjectURL(blob);
       captureModal.classList.add('open');
     });
@@ -1188,7 +1289,7 @@
       showToast('メンバー名を反映しました');
     });
 
-    // LINEシェア（URL埋め込み方式）
+    // LINEシェア
     const shareModal = document.getElementById('shareModal');
     let latestShareUrl = '';
     document.getElementById('btnShare').addEventListener('click', async () => {
@@ -1215,7 +1316,6 @@
       }
     });
 
-    // 初期化
     async function init() {
       if (LIFF_ID && window.liff) {
         try { await liff.init({ liffId: LIFF_ID }); liffReady = true; } catch (e) {}
